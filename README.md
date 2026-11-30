@@ -1,37 +1,20 @@
 # Seclusa TDS
 
-**Top Down Shooter.** Very early development — first public build, not a finished game.
-Decks, combat, balance, and the look are still changing. Expect rough edges,
-including the install icons.
+A top-down sci-fi shooter game you can play in your browser (early build, still in development).
 
-Your ship crash-lands on a strange planet. A sealed fortress sits nearby —
-fight through its decks, salvage the parts, and get airborne again.
+- Fight through 20 fortress decks, collect keycards, weapons, ammo, and health, and repair your crashed ship.
+- Suggested 12+ (sci-fi combat, flashing effects, rapid motion, and loud sound effects).
+- Works offline once loaded and can be added to your home screen. No accounts, no adverts, and your progress stays on your device.
+- Play: https://ambr3.github.io/seclusa-tds/
 
-Offline PWA. Data stays on the device; nothing is sent anywhere.
-
-**Content:** suggested 12+. Fantasy sci-fi combat and shooting. May include flashing lights, sudden bright effects, rapid motion, and loud SFX. No chat, accounts, or multiplayer.
-
-## What it does
-
-- Version 0.1.66
-- Twenty fortress decks, from the crash site to the salvage bay
-- Keycards, doors, labelled ammo / health / guns, shootable LOOT boxes, side caches, and off-path health booths
-- Blaster, plasma spray, pulse laser, beam, and plasma lance, plus dash, breach, and a hull patch
-- Progress (unlocks, guns, best score) saved locally
-
-## Play
-
-- WASD move, 1–5 switch guns, Shift dash, F breach, Space fire, shoot LOOT boxes, P pause
-- Score is kills only — no shop currency. Shoot yellow LOOT boxes for ammo, health, guns, and gear
-- Doors open red, then green, then blue
-- Clear the fortress core, then hold E at the wreck to patch the hull
-
-## Tests
-
-```bash
-./test.sh
-```
-
-## License
+## Licence
 
 GPL-3.0. See [LICENSE](LICENSE).
+
+## Disclaimer
+
+These projects are built by a hobbyist with AI coding tools, mainly Cursor. I review the code as well as I can, but I'm not a professional software developer, and the code has not been independently security audited.
+
+I've kept these apps static, with no server-side code, to limit the risk. Even so, use them at your own risk. I'd avoid relying on them for anything that handles sensitive data or needs strong security.
+
+The code is open source, so anyone is welcome to read, improve, or fix it. If you spot a security issue or a bug, please open an issue or a pull request.

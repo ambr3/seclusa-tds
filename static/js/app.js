@@ -413,7 +413,7 @@
     syncPlayHud();
   }
 
-  var BUILD = "0.1.66";
+  var BUILD = "0.1.67";
 
   function registerSw() {
     if (!("serviceWorker" in navigator)) return;

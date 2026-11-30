@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.67] - 2026-11-30
+
+- Simplified README in plain English and added hobbyist/AI disclaimer.
+
 ## [0.1.66] - 2026-11-14
 
 - iOS installed PWA: solid status bar (`apple-mobile-web-app-status-bar-style` black) to avoid top blur.
