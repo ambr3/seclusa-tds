@@ -59,7 +59,6 @@
 
   function applyMuted(value) {
     var on = window.GameSettings.setMuted(value);
-    if (!on) unlockAudio();
     syncSettingsChrome();
     return on;
   }
@@ -86,9 +85,9 @@
     var copy = $("menu-controls");
     if (!copy) return;
     if (window.GameSettings.getAutoAim()) {
-      copy.textContent = "WASD move · 1–5 guns · Shift dash · F breach · Space fire · shoot LOOT boxes · P pause";
+      copy.textContent = "WASD move · 1–5 guns · Shift dash · F breach · Space fire · shoot loot crates · P pause";
     } else {
-      copy.textContent = "WASD move · mouse aim · 1–5 guns · Shift dash · F breach · click fire · shoot LOOT boxes";
+      copy.textContent = "WASD move · mouse aim · 1–5 guns · Shift dash · F breach · click fire · shoot loot crates · P pause";
     }
   }
 
@@ -160,6 +159,7 @@
     if (mute) {
       mute.addEventListener("click", function () {
         applyMuted(!window.GameSettings.getMuted());
+        if (!window.GameSettings.getMuted()) unlockAudio();
       });
     }
 
@@ -180,7 +180,6 @@
         window.GameSettings.clearProgress();
         closeSheet();
         if (game && game.isPlaying() && !game.isOver()) {
-          if (game.suspend) game.suspend();
           game.stop();
         }
         syncMenuProgress();
@@ -250,7 +249,7 @@
     lastTs = ts;
 
     var pos = game.getPlayerPos();
-    var input = window.GameInput.getState(pos.x, pos.y);
+    var input = window.GameInput.getState(pos.x, pos.y, game.isPaused && game.isPaused());
 
     if (game.isPlaying()) {
       game.update(dt, input);
@@ -260,7 +259,7 @@
     raf = window.requestAnimationFrame(frame);
   }
 
-  var gunRackHtml = "";
+  var gunRackSig = "";
   var gunRackWired = false;
   function syncGunRack(hud) {
     var rack = $("hud-guns");
@@ -278,26 +277,38 @@
       });
     }
     var guns = hud.guns || [];
-    var html = [];
+    var sig = [];
     var i;
     for (i = 0; i < guns.length; i++) {
       var g = guns[i];
-      var locked = !g.owned;
-      var cls = "hud-gun" + (g.active && !locked ? " on" : "") + (locked ? " locked" : "");
-      html.push(
-        '<button type="button" class="' + cls + '" data-gun="' + g.id + '"' +
-        (locked ? " disabled" : "") +
-        ' aria-pressed="' + (g.active && !locked ? "true" : "false") + '"' +
-        ' title="' + (locked ? g.name + " — not found yet" : g.name + " · key " + g.key) + '">' +
-        '<span class="hud-gun-key">' + g.key + "</span>" +
-        (locked ? "" : '<span class="hud-gun-name">' + g.name + "</span>") +
-        "</button>"
-      );
+      sig.push(g.id + ":" + (g.owned ? "1" : "0") + ":" + (g.active ? "1" : "0"));
     }
-    var next = html.join("");
-    if (next === gunRackHtml) return;
-    gunRackHtml = next;
-    rack.innerHTML = next;
+    var next = sig.join("|");
+    if (next === gunRackSig) return;
+    gunRackSig = next;
+    while (rack.firstChild) rack.removeChild(rack.firstChild);
+    for (i = 0; i < guns.length; i++) {
+      var gun = guns[i];
+      var locked = !gun.owned;
+      var btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "hud-gun" + (gun.active && !locked ? " on" : "") + (locked ? " locked" : "");
+      btn.setAttribute("data-gun", gun.id);
+      btn.setAttribute("aria-pressed", gun.active && !locked ? "true" : "false");
+      btn.title = locked ? (gun.name + " — not found yet") : (gun.name + " · key " + gun.key);
+      if (locked) btn.disabled = true;
+      var key = document.createElement("span");
+      key.className = "hud-gun-key";
+      key.textContent = gun.key;
+      btn.appendChild(key);
+      if (!locked) {
+        var name = document.createElement("span");
+        name.className = "hud-gun-name";
+        name.textContent = gun.name;
+        btn.appendChild(name);
+      }
+      rack.appendChild(btn);
+    }
   }
 
   function setHudStat(id, value, low) {
@@ -413,7 +424,7 @@
     syncPlayHud();
   }
 
-  var BUILD = "0.1.67";
+  var BUILD = "0.1.68";
 
   function registerSw() {
     if (!("serviceWorker" in navigator)) return;
@@ -479,6 +490,11 @@
     document.addEventListener("touchstart", unlockAudio, { capture: true, passive: true });
     document.addEventListener("keydown", unlockAudio, true);
     document.addEventListener("click", unlockAudio, true);
+    window.addEventListener("pagehide", function () {
+      if (!game || !game.isPlaying || !game.isPlaying()) return;
+      if (game.isOver && game.isOver()) return;
+      if (game.suspend) game.suspend();
+    });
     registerSw();
   }
 

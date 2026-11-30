@@ -1,5 +1,9 @@
 # Changelog
 
+## [0.1.68] - 2026-11-30
+
+- Audit fixes: resume doors and hearts, breach minimap, pause keys, offline versioned scripts, gun buttons without HTML strings, and dead crawler leftovers removed.
+
 ## [0.1.67] - 2026-11-30
 
 - Simplified README in plain English and added hobbyist/AI disclaimer.

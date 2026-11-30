@@ -137,7 +137,7 @@ function bootWindow(canvas) {
           else classes.delete(c);
         },
       },
-      setAttribute(k, v) { attrs[k] = String(v); },
+      setAttribute(k, v) { attrs[k] = String(v); this._attrs = attrs; },
       getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null; },
       addEventListener(type, fn) { (listeners[type] ||= []).push(fn); },
       click(event) { (listeners.click || []).forEach((fn) => fn(event || {})); },
@@ -148,10 +148,36 @@ function bootWindow(canvas) {
       },
       get innerHTML() { return html; },
       set innerHTML(value) { html = String(value); },
+      children: [],
+      get firstChild() { return this.children[0] || null; },
+      appendChild(child) {
+        this.children.push(child);
+        html = this.children.map(serializeNode).join("");
+        return child;
+      },
+      removeChild(child) {
+        const at = this.children.indexOf(child);
+        if (at >= 0) this.children.splice(at, 1);
+        html = this.children.map(serializeNode).join("");
+        return child;
+      },
       _listeners: listeners,
     };
     nodes.set(id, node);
     return node;
+  }
+  function serializeNode(node) {
+    if (!node || !node.tag) return "";
+    let open = "<" + node.tag;
+    if (node.className) open += ' class="' + node.className + '"';
+    const attrs = node._attrs || {};
+    Object.keys(attrs).forEach((key) => {
+      open += " " + key + '="' + attrs[key] + '"';
+    });
+    if (node.disabled) open += " disabled";
+    open += ">";
+    const inner = (node.children || []).map(serializeNode).join("") + (node.textContent || "");
+    return open + inner + "</" + node.tag + ">";
   }
   ids.forEach(make);
   nodes.set("game", canvas);
@@ -164,6 +190,21 @@ function bootWindow(canvas) {
       getElementById: (id) => nodes.get(id) || null,
       querySelectorAll: () => [],
       addEventListener() {},
+      createElement(tag) {
+        const attrs = {};
+        const el = {
+          tag: String(tag),
+          className: "",
+          textContent: "",
+          disabled: false,
+          children: [],
+          _attrs: attrs,
+          setAttribute(k, v) { attrs[k] = String(v); },
+          getAttribute(k) { return Object.prototype.hasOwnProperty.call(attrs, k) ? attrs[k] : null; },
+          appendChild(child) { this.children.push(child); return child; },
+        };
+        return el;
+      },
     },
     navigator: {},
     getComputedStyle: () => ({ getPropertyValue: () => "" }),

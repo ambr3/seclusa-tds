@@ -36,6 +36,8 @@
           hp: num(e.hp, 1, 80, 1),
           kind: e.kind,
           fireCool: num(e.fireCool, 0, 10, 0),
+          planted: !!e.planted,
+          aware: !!e.aware,
           post: e.post && typeof e.post === "object"
             ? { x: num(e.post.x, 0, 4000, 0), y: num(e.post.y, 0, 4000, 0) }
             : null
@@ -56,8 +58,8 @@
     return {
       sectorIndex: num(raw.sectorIndex, 0, 19, 0),
       score: num(raw.score, 0, 999999, 0),
-      hp: num(raw.hp, 1, 5, 5),
-      ammo: num(raw.ammo, 0, 999, 0),
+      hp: num(raw.hp, 1, 16, 5),
+      ammo: num(raw.ammo, 0, 9999, 0),
       weaponId: weapon,
       owned: {
         pistol: true,
@@ -185,11 +187,6 @@
     setDifficulty: function (v) { return write({ difficulty: v }).difficulty; },
     difficultyMods: difficultyMods,
     getProgress: function () { return read(); },
-    unlockSector: function (index) { return write({ unlockedSector: index | 0 }); },
-    saveOwned: function (owned) { return write({ owned: owned }); },
-    recordScore: function (score, cleared) {
-      return write({ bestScore: score | 0, cleared: !!cleared });
-    },
     canContinue: function () {
       var p = read();
       if (p.suspended) return true;

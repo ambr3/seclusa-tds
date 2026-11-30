@@ -24,7 +24,7 @@
  *     they hard-reload: new hashes, old bytes.
  */
 
-const VERSION = "0.1.67";
+const VERSION = "0.1.68";
 const CACHE_PREFIX = "seclusa-tds-";
 const CACHE = `${CACHE_PREFIX}v${VERSION}`;
 
@@ -43,6 +43,16 @@ const PRECACHE = [  "./",
   "./static/js/input.js",
   "./static/js/game.js",
   "./static/js/app.js",
+  "./static/css/app.css?v=" + VERSION,
+  "./static/js/theme-boot.js?v=" + VERSION,
+  "./static/js/theme.js?v=" + VERSION,
+  "./static/js/store.js?v=" + VERSION,
+  "./static/js/settings.js?v=" + VERSION,
+  "./static/js/audio.js?v=" + VERSION,
+  "./static/js/map.js?v=" + VERSION,
+  "./static/js/input.js?v=" + VERSION,
+  "./static/js/game.js?v=" + VERSION,
+  "./static/js/app.js?v=" + VERSION,
   "./static/icons/icon.svg",
   "./static/icons/icon-192.png",
   "./static/icons/icon-512.png",
@@ -249,7 +259,10 @@ self.addEventListener("fetch", (event) => {
       .catch(async () => {
         if (request.mode === "navigate") return cachedShell(request);
         const cache = await caches.open(CACHE);
-        const hit = await cache.match(request);
+        const bare = new Request(url.origin + url.pathname);
+        const hit = await cache.match(request) ||
+          await cache.match(bare) ||
+          await cache.match(request, { ignoreSearch: true });
         return hit || Response.error();
       })
   );

@@ -176,7 +176,11 @@
         return;
       }
 
-      /* Manual: left move, right aim/fire — still honour USE/DASH on the right. */
+      /* Manual: left move, right aim. FIRE / USE / DASH still use the pads. */
+      if (inCircle(p, pads.fire) && !firePad.active) {
+        capturePad(firePad, event);
+        return;
+      }
       if (inCircle(p, pads.use) && !usePad.active) {
         capturePad(usePad, event);
         return;
@@ -310,7 +314,7 @@
 
   /** @param {number} [playerX] screen-space player x (manual mouse aim)
    *  @param {number} [playerY] screen-space player y */
-  function getState(playerX, playerY) {
+  function getState(playerX, playerY, paused) {
     maxRadius = touchRadius();
     var move = keyboardMove();
     if (moveStick.active) {
@@ -346,21 +350,22 @@
       }
     }
 
-    var interact = consume("KeyE");
-    var interactHeld = !!keys.KeyE || usePad.active;
-    if (usePad.active) interact = true;
-    var dash = consume("ShiftLeft") || consume("ShiftRight");
-    if (dashTap) {
+    var live = !paused;
+    var interact = live && consume("KeyE");
+    var interactHeld = live && (!!keys.KeyE || usePad.active);
+    if (live && usePad.active) interact = true;
+    var dash = live && (consume("ShiftLeft") || consume("ShiftRight"));
+    if (live && dashTap) {
       dash = true;
       dashTap = false;
     }
-    var breach = consume("KeyF");
+    var breach = live && consume("KeyF");
     var pause = consume("KeyP");
-    var weapon1 = consume("Digit1") || consume("Numpad1");
-    var weapon2 = consume("Digit2") || consume("Numpad2");
-    var weapon3 = consume("Digit3") || consume("Numpad3");
-    var weapon4 = consume("Digit4") || consume("Numpad4");
-    var weapon5 = consume("Digit5") || consume("Numpad5");
+    var weapon1 = live && (consume("Digit1") || consume("Numpad1"));
+    var weapon2 = live && (consume("Digit2") || consume("Numpad2"));
+    var weapon3 = live && (consume("Digit3") || consume("Numpad3"));
+    var weapon4 = live && (consume("Digit4") || consume("Numpad4"));
+    var weapon5 = live && (consume("Digit5") || consume("Numpad5"));
 
     var pads = null;
     if (surface && surface.parentElement) {
@@ -439,7 +444,6 @@
       dashPad.active = false;
       dashPad.id = null;
     },
-    getAutoAim: function () { return autoAim; },
-    markTouch: function () { touchMode = true; maxRadius = touchRadius(); }
+    getAutoAim: function () { return autoAim; }
   };
 })();

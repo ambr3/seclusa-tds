@@ -60,10 +60,6 @@
     }
   };
 
-  function blankGunOwned() {
-    return { pistol: true, shotgun: false, smg: false, rifle: false, lance: false };
-  }
-
   function normalizeGunOwned(src) {
     src = src || {};
     return {
@@ -132,10 +128,7 @@
   }
 
   function enemyStats(kind, mods) {
-    if (kind === "crawler" || kind === "runner") {
-      return { r: 13, hp: Math.max(1, Math.round(1 * mods.enemyHp)), speed: 1.5, score: 3 };
-    }
-    if (kind === "fortress" || kind === "brute") {
+    if (kind === "fortress") {
       return { r: 20, hp: Math.max(3, Math.round(4 * mods.enemyHp)), speed: 0.55, score: 6 };
     }
     if (kind === "drone") {
@@ -193,7 +186,6 @@
     var camX = 0;
     var camY = 0;
     var onOver = null;
-    var onPause = null;
     var lastInput = null;
     var toastMsg = "";
     var toastLife = 0;
@@ -688,10 +680,10 @@
       for (i = 0; i < enemies.length; i++) {
         var e = enemies[i];
         var d = (e.x - x) * (e.x - x) + (e.y - y) * (e.y - y);
-        if (d < bestD) {
-          bestD = d;
-          best = e;
-        }
+        if (d >= bestD) continue;
+        if (!clearLine(x, y, e.x, e.y, false)) continue;
+        bestD = d;
+        best = e;
       }
       return best;
     }
@@ -757,28 +749,6 @@
       }
     }
 
-    function wallNormal(ent) {
-      var dirs = [[1, 0], [-1, 0], [0, 1], [0, -1], [0.7, 0.7], [0.7, -0.7], [-0.7, 0.7], [-0.7, -0.7]];
-      var nx = 0;
-      var ny = 0;
-      var hit = 0;
-      var i;
-      for (i = 0; i < dirs.length; i++) {
-        var d = dirs[i];
-        var len = Math.hypot(d[0], d[1]) || 1;
-        var px = ent.x + (d[0] / len) * (ent.r + 10);
-        var py = ent.y + (d[1] / len) * (ent.r + 10);
-        if (window.GameMap.circleBlocked(map, px, py, 4)) {
-          nx -= d[0] / len;
-          ny -= d[1] / len;
-          hit++;
-        }
-      }
-      if (!hit) return null;
-      var nlen = Math.hypot(nx, ny) || 1;
-      return { x: nx / nlen, y: ny / nlen };
-    }
-
     function clearLine(x0, y0, x1, y1, ignoreTowerWalls) {
       var dist = Math.hypot(x1 - x0, y1 - y0);
       var steps = Math.max(1, Math.ceil(dist / (map.tile * 0.45)));
@@ -840,13 +810,6 @@
           e.fireCool = enemyFireGap(1.35);
           pushShot(e, nx, ny, 260, 3.5, 1, 1.4);
         }
-        return;
-      }
-
-      if (e.kind === "crawler") {
-        var wall = wallNormal(e);
-        var dir = crawlerVector(player.x, player.y, e.x, e.y, wall ? wall.x : 0, wall ? wall.y : 0);
-        moveCircle(e, dir.x * spd * dt, dir.y * spd * dt, e.r);
         return;
       }
 
@@ -984,6 +947,8 @@
           return {
             x: e.x, y: e.y, hp: e.hp, kind: e.kind,
             fireCool: e.fireCool || 0,
+            planted: !!e.planted,
+            aware: !!e.aware,
             post: e.post ? { x: e.post.x, y: e.post.y } : null
           };
         }),
@@ -1006,7 +971,24 @@
     function applySnapshotMap(snap) {
       var i;
       for (i = 0; i < snap.doorsOpen.length && i < map.doors.length; i++) {
-        if (snap.doorsOpen[i]) map.tiles[map.doors[i].y][map.doors[i].x].open = true;
+        if (!snap.doorsOpen[i]) continue;
+        var door = map.doors[i];
+        var centre = map.tiles[door.y] && map.tiles[door.y][door.x];
+        var colour = centre && centre.colour;
+        var ty;
+        var tx;
+        if (!colour) {
+          if (centre) centre.open = true;
+          continue;
+        }
+        /* Live play opens every tile of that colour. Restore must match, or the
+           3×3 door stays solid except the centre cell. */
+        for (ty = 0; ty < map.rows; ty++) {
+          for (tx = 0; tx < map.cols; tx++) {
+            var tile = map.tiles[ty][tx];
+            if (tile.kind === "door" && tile.colour === colour) tile.open = true;
+          }
+        }
       }
       for (i = 0; i < snap.keysTaken.length && i < map.keys.length; i++) {
         map.keys[i].taken = !!snap.keysTaken[i];
@@ -1043,6 +1025,8 @@
         breached.push({ x: cell.x, y: cell.y });
       }
       floorList = window.GameMap.floorCells(map);
+      minimapCache = null;
+      minimapCacheKey = "";
     }
 
     function restoreRun(snap) {
@@ -1086,6 +1070,8 @@
         var e = makeEnemy(src.x, src.y, src.kind);
         e.hp = src.hp;
         e.fireCool = src.fireCool || 0;
+        e.planted = !!src.planted;
+        e.aware = !!src.aware;
         if (src.post) e.post = { x: src.post.x, y: src.post.y };
         else if (e.kind === "fortress") assignPost(e);
         enemies.push(e);
@@ -1095,7 +1081,7 @@
       if (victoryT > 0) {
         showToast("SALVAGE COMPLETE");
       } else {
-        showToast(patchRun ? "Hold E at the wreck" : map.name);
+        showToast(patchRun ? "Hold E or USE at the wreck" : map.name);
       }
     }
 
@@ -1121,6 +1107,7 @@
       var gun = weapon();
       var cost = gun.cost || 1;
       if (ammo < cost) {
+        fireWait = 0.35;
         sfx("empty");
         showToast("Empty");
         return;
@@ -1260,7 +1247,6 @@
     function setPaused(value) {
       if (!playing || over) return;
       paused = !!value;
-      if (typeof onPause === "function") onPause(paused);
       if (paused) showToast("Paused");
     }
 
@@ -1275,10 +1261,7 @@
 
       /* Victory beat runs even if paused, so the run always finishes. */
       if (victoryT > 0) {
-        if (paused) {
-          paused = false;
-          if (typeof onPause === "function") onPause(false);
-        }
+        if (paused) paused = false;
         victoryT -= dt;
         if (victoryT <= 0) {
           victoryT = 0;
@@ -1288,11 +1271,12 @@
         return;
       }
 
+      var wasPaused = paused;
       if (input.pause) {
         setPaused(!paused);
       }
 
-      if (paused) {
+      if (wasPaused) {
         return;
       }
 
@@ -1875,54 +1859,6 @@
       ctx.fill();
     }
 
-    function drawCrawler(e) {
-      var r = e.r;
-      ctx.strokeStyle = "#1a120c";
-      ctx.lineWidth = Math.max(2.5, r * 0.18);
-      ctx.lineCap = "round";
-      var legs = [
-        [-0.2, -0.15, -1.15, -0.85],
-        [-0.2, 0.15, -1.15, 0.85],
-        [0.15, -0.2, 0.95, -0.95],
-        [0.15, 0.2, 0.95, 0.95]
-      ];
-      var i;
-      ctx.beginPath();
-      for (i = 0; i < legs.length; i++) {
-        ctx.moveTo(r * legs[i][0], r * legs[i][1]);
-        ctx.lineTo(r * legs[i][2], r * legs[i][3]);
-      }
-      ctx.stroke();
-      ctx.fillStyle = "#e8e4dc";
-      ctx.beginPath();
-      ctx.moveTo(r * 0.85, -r * 0.15);
-      ctx.lineTo(r * 1.45, -r * 0.02);
-      ctx.lineTo(r * 0.95, -r * 0.55);
-      ctx.closePath();
-      ctx.moveTo(r * 0.85, r * 0.15);
-      ctx.lineTo(r * 1.45, r * 0.02);
-      ctx.lineTo(r * 0.95, r * 0.55);
-      ctx.closePath();
-      ctx.fill();
-      inkStroke();
-      ctx.fillStyle = "#c4a06a";
-      ctx.beginPath();
-      ctx.ellipse(0, 0, r * 0.95, r * 0.58, 0, 0, Math.PI * 2);
-      ctx.fill();
-      inkStroke();
-      shadeUpperLeft(0, 0, r * 0.95, r * 0.58);
-      ctx.fillStyle = "#14110e";
-      ctx.beginPath();
-      ctx.ellipse(r * 0.42, 0, r * 0.34, r * 0.26, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = "#ef4444";
-      ctx.beginPath();
-      ctx.ellipse(r * 0.62, -r * 0.06, r * 0.1, r * 0.07, 0, 0, Math.PI * 2);
-      ctx.ellipse(r * 0.62, r * 0.08, r * 0.1, r * 0.07, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.lineWidth = 1;
-      ctx.lineCap = "butt";
-    }
 
     function drawFortress(e) {
       var r = e.r;
@@ -3628,11 +3564,17 @@
       for (di = 0; di < map.doors.length; di++) {
         doorsKey += map.tiles[map.doors[di].y][map.doors[di].x].open ? "1" : "0";
       }
-      var key = sectorIndex + ":" + map.cols + "x" + map.rows + ":" + doorsKey + ":" + mw + "x" + mh;
+      var breachKey = "";
+      var bi;
+      for (bi = 0; bi < breached.length; bi++) {
+        breachKey += breached[bi].x + "," + breached[bi].y + ";";
+      }
+      var key = sectorIndex + ":" + map.cols + "x" + map.rows + ":" + doorsKey + ":" + breachKey + ":" + mw + "x" + mh;
       if (!minimapCache || minimapCacheKey !== key) {
-        minimapCache = (typeof document !== "undefined" && document.createElement)
+        var plate = (typeof document !== "undefined" && document.createElement)
           ? document.createElement("canvas")
           : null;
+        minimapCache = plate && plate.getContext ? plate : null;
         if (minimapCache) {
           minimapCache.width = mw + pad * 2;
           minimapCache.height = mh + pad * 2;
@@ -3872,48 +3814,6 @@
       }
     }
 
-    function drawWallCornerTower(cx, cy, tx, ty) {
-      ctx.save();
-      ctx.translate(cx, cy);
-      ctx.fillStyle = "rgba(0,0,0,0.35)";
-      ctx.beginPath();
-      ctx.ellipse(1, 10, 15, 7, 0, 0, Math.PI * 2);
-      ctx.fill();
-      var steel = ctx.createLinearGradient(-14, -16, 14, 14);
-      steel.addColorStop(0, "#d7dde4");
-      steel.addColorStop(0.45, "#7b8794");
-      steel.addColorStop(1, "#2a3038");
-      ctx.fillStyle = steel;
-      ctx.beginPath();
-      ctx.moveTo(-13, 8);
-      ctx.lineTo(-11, -8);
-      ctx.lineTo(11, -8);
-      ctx.lineTo(13, 8);
-      ctx.closePath();
-      ctx.fill();
-      ctx.strokeStyle = "#0c0e12";
-      ctx.lineWidth = 2.4;
-      ctx.stroke();
-      ctx.fillStyle = steel;
-      ctx.beginPath();
-      ctx.arc(0, -2, 9, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-      rivetAt(-7, -6, 1.6);
-      rivetAt(7, -6, 1.6);
-      rivetAt(-8, 4, 1.6);
-      rivetAt(8, 4, 1.6);
-      rivetAt(0, -9, 1.5);
-      ctx.fillStyle = "#c2410c";
-      ctx.beginPath();
-      ctx.arc(0, -14, 3, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.strokeStyle = "#0c0e12";
-      ctx.lineWidth = 1.4;
-      ctx.stroke();
-      ctx.lineWidth = 1;
-      ctx.restore();
-    }
 
     function beginFrame() {
       ctx.setTransform(viewScale, 0, 0, viewScale, 0, 0);
@@ -4109,7 +4009,7 @@
         ctx.fillStyle = text;
         ctx.font = "600 13px system-ui, sans-serif";
         ctx.textAlign = "center";
-        ctx.fillText("Hold E — patch the hull", w * 0.5, h - 24);
+        ctx.fillText("Hold E or USE — patch the hull", w * 0.5, h - 24);
         ctx.textAlign = "left";
       }
 
@@ -4302,7 +4202,6 @@
           towerBlocked(x, y, rad);
       },
       setOnOver: function (fn) { onOver = fn; },
-      setOnPause: function (fn) { onPause = fn; },
       getFacing: function () { return player.facing; },
       resize: function (width, height) {
         var dpr = 1;
